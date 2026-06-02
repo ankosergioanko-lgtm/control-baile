@@ -357,6 +357,13 @@
             flex: 1;
         }
 
+        .loading-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #999;
+            font-size: 13px;
+        }
+
         @media (max-width: 480px) {
             .header h1 {
                 font-size: 24px;
@@ -382,8 +389,8 @@
 
     <div class="container">
         <div class="nav-tabs">
-            <button class="nav-tab active" onclick="switchTab('asistentes')">asistentes</button>
-            <button class="nav-tab" onclick="switchTab('dinero')">dinero</button>
+            <button class="nav-tab active" onclick="window._switchTab('asistentes', this)">asistentes</button>
+            <button class="nav-tab" onclick="window._switchTab('dinero', this)">dinero</button>
         </div>
 
         <!-- TAB: ASISTENTES -->
@@ -406,13 +413,13 @@
                 <div class="input-group">
                     <input type="text" id="nombreInput" placeholder="nombre" autocomplete="off">
                     <input type="number" id="montoInput" placeholder="€ 15" min="0" step="0.01" value="15">
-                    <button class="btn btn-primary" onclick="agregarAsistente()">+</button>
+                    <button class="btn btn-primary" onclick="window._agregarAsistente()">+</button>
                 </div>
                 <div class="hint">Ingresa nombre, monto y agregar. Luego marca como pagado.</div>
             </div>
 
             <div class="list-section">
-                <div id="listContainer"></div>
+                <div id="listContainer"><div class="loading-state">cargando...</div></div>
             </div>
         </div>
 
@@ -426,8 +433,26 @@
         </div>
     </div>
 
-    <script>
-        // Datos precargados de la clase
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, writeBatch, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBTpeTNC1YceMnhduQcDotHIXV6wyvK0Ks",
+            authDomain: "control-baile.firebaseapp.com",
+            projectId: "control-baile",
+            storageBucket: "control-baile.firebasestorage.app",
+            messagingSenderId: "1095706121853",
+            appId: "1:1095706121853:web:8b3f41ffa7fc6e916ec314",
+            measurementId: "G-CB0M92N48T"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const db = getFirestore(app);
+        const asistentesRef = collection(db, 'asistentes');
+
         const datosIniciales = [
             // INVITADOS (⭐)
             { nombre: 'Amanda', tipo: 'invitado', pagado: false },
@@ -515,89 +540,81 @@
             { nombre: 'mario parra', tipo: 'noconfirmado', pagado: false }
         ];
 
-        // Función para normalizar nombres y detectar duplicados
+        let asistentes = [];
+        let filtroActual = '';
+
         function normalizarNombre(nombre) {
-            return nombre.toLowerCase().trim().replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i').replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n');
+            return nombre.toLowerCase().trim()
+                .replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e')
+                .replace(/[íìïî]/g, 'i').replace(/[óòöô]/g, 'o')
+                .replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n');
         }
 
-        // Función para eliminar duplicados
         function eliminarDuplicados(arr) {
             const vistos = new Set();
-            return arr.filter(asistente => {
-                const normalized = normalizarNombre(asistente.nombre);
-                if (vistos.has(normalized)) {
-                    return false;
-                }
-                vistos.add(normalized);
+            return arr.filter(a => {
+                const norm = normalizarNombre(a.nombre);
+                if (vistos.has(norm)) return false;
+                vistos.add(norm);
                 return true;
             });
         }
 
-        // Cargar datos del localStorage o usar datos iniciales
-        let asistentes = JSON.parse(localStorage.getItem('asistentes')) || [];
-        let filtroActual = '';
-        
-        // Si no hay datos guardados, cargar los iniciales
-        if (asistentes.length === 0) {
-            let datosLimpios = eliminarDuplicados(datosIniciales);
-            asistentes = datosLimpios.map((d, index) => ({
-                id: Date.now() + index,
-                ...d,
-                monto: d.tipo === 'invitado' ? 0 : 15
-            }));
-            guardarDatos();
+        async function initData() {
+            const metaRef = doc(db, 'meta', 'config');
+            const metaSnap = await getDoc(metaRef);
+            if (!metaSnap.exists()) {
+                const batch = writeBatch(db);
+                const datosLimpios = eliminarDuplicados(datosIniciales);
+                datosLimpios.forEach(d => {
+                    const docRef = doc(asistentesRef);
+                    batch.set(docRef, {
+                        nombre: d.nombre,
+                        tipo: d.tipo,
+                        pagado: false,
+                        monto: d.tipo === 'invitado' ? 0 : 15
+                    });
+                });
+                batch.set(metaRef, { initialized: true });
+                await batch.commit();
+            }
+            startListener();
         }
 
-        function switchTab(tab) {
-            // Ocultar todos los tabs
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+        function startListener() {
+            onSnapshot(asistentesRef, snapshot => {
+                asistentes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                actualizarLista();
+            });
+        }
 
-            // Mostrar tab seleccionado
+        function switchTab(tab, el) {
+            document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+            document.querySelectorAll('.nav-tab').forEach(e => e.classList.remove('active'));
             document.getElementById(tab).classList.add('active');
-            event.target.classList.add('active');
+            el.classList.add('active');
         }
 
-        function agregarAsistente() {
+        async function agregarAsistente() {
             const nombre = document.getElementById('nombreInput').value.trim();
             const monto = parseFloat(document.getElementById('montoInput').value) || 15;
-
-            if (nombre === '') {
-                alert('Por favor ingresa un nombre');
-                return;
-            }
-
-            const asistente = {
-                id: Date.now(),
-                nombre: nombre,
-                monto: monto,
-                tipo: 'noconfirmado',
-                pagado: false
-            };
-
-            asistentes.push(asistente);
-            guardarDatos();
+            if (!nombre) { alert('Por favor ingresa un nombre'); return; }
+            await addDoc(asistentesRef, { nombre, monto, tipo: 'noconfirmado', pagado: false });
             limpiarInputs();
-            actualizarLista();
         }
 
-        function eliminarAsistente(id) {
-            asistentes = asistentes.filter(a => a.id !== id);
-            guardarDatos();
-            actualizarLista();
+        async function eliminarAsistente(id) {
+            await deleteDoc(doc(db, 'asistentes', id));
         }
 
-        function togglePago(id) {
+        async function togglePago(id) {
             const asistente = asistentes.find(a => a.id === id);
-            if (asistente) {
-                asistente.pagado = !asistente.pagado;
-                // Si se marca como pagado y no tiene monto (invitado), mantener en 0
-                if (asistente.pagado && asistente.tipo !== 'invitado' && asistente.monto === 0) {
-                    asistente.monto = 15;
-                }
-                guardarDatos();
-                actualizarLista();
+            if (!asistente) return;
+            const updates = { pagado: !asistente.pagado };
+            if (!asistente.pagado && asistente.tipo !== 'invitado' && asistente.monto === 0) {
+                updates.monto = 15;
             }
+            await updateDoc(doc(db, 'asistentes', id), updates);
         }
 
         function limpiarInputs() {
@@ -606,38 +623,46 @@
             document.getElementById('nombreInput').focus();
         }
 
-        function guardarDatos() {
-            localStorage.setItem('asistentes', JSON.stringify(asistentes));
-        }
-
         function actualizarEstadisticas() {
             const totalReservas = asistentes.length;
             const totalPagados = asistentes.filter(a => a.pagado).length;
             const totalDinero = asistentes
                 .filter(a => a.pagado && a.tipo !== 'invitado')
-                .reduce((sum, a) => sum + a.monto, 0);
-
+                .reduce((sum, a) => sum + (a.monto || 0), 0);
             document.getElementById('totalReservas').textContent = totalReservas;
             document.getElementById('totalPagados').textContent = totalPagados;
             document.getElementById('totalDinero').textContent = '€' + totalDinero.toFixed(2);
         }
 
-
-
         function obtenerLabel(tipo, pagado) {
-            if (pagado) return 'pagado';
+            if (pagado) return tipo === 'invitado' ? 'asistió' : 'pagado';
             if (tipo === 'invitado') return 'invitado';
             if (tipo === 'confirmado') return 'confirmado';
             return 'sin confirmar';
         }
 
+        function renderAsistente(asistente) {
+            const label = obtenerLabel(asistente.tipo, asistente.pagado);
+            const strikethrough = asistente.pagado ? 'text-decoration: line-through;' : '';
+            return `
+                <div class="person-item ${asistente.pagado ? 'paid' : ''}">
+                    <input type="checkbox" ${asistente.pagado ? 'checked' : ''}
+                           data-id="${asistente.id}" onchange="window._togglePago(this.dataset.id)">
+                    <div class="person-info">
+                        <div class="person-name" style="${strikethrough}">${asistente.nombre}</div>
+                        <div class="person-amount" style="${strikethrough}">€${(asistente.monto || 0).toFixed(2)}</div>
+                    </div>
+                    <span class="person-status" style="${strikethrough}">${label}</span>
+                    <button class="btn-delete" data-id="${asistente.id}" onclick="window._eliminarAsistente(this.dataset.id)">eliminar</button>
+                </div>
+            `;
+        }
+
         function actualizarLista() {
             const container = document.getElementById('listContainer');
-
-            // Aplicar filtro de búsqueda
             let listafiltrada = asistentes;
             if (filtroActual) {
-                listafiltrada = asistentes.filter(a => 
+                listafiltrada = asistentes.filter(a =>
                     a.nombre.toLowerCase().includes(filtroActual)
                 );
             }
@@ -648,45 +673,34 @@
                 return;
             }
 
-            // Separar pagados de no pagados
             const noPagados = listafiltrada.filter(a => !a.pagado);
             const pagados = listafiltrada.filter(a => a.pagado);
 
-            // Agrupar no pagados por tipo y ordenar alfabéticamente
             const invitados = noPagados.filter(a => a.tipo === 'invitado').sort((a, b) => a.nombre.localeCompare(b.nombre));
             const confirmados = noPagados.filter(a => a.tipo === 'confirmado').sort((a, b) => a.nombre.localeCompare(b.nombre));
             const noConfirmados = noPagados.filter(a => a.tipo === 'noconfirmado').sort((a, b) => a.nombre.localeCompare(b.nombre));
-
-            // Ordenar pagados alfabéticamente
             const pagadosOrdenados = pagados.sort((a, b) => a.nombre.localeCompare(b.nombre));
 
             let html = '';
 
-            // Invitados
             if (invitados.length > 0) {
                 html += '<div class="list-section-group"><div class="list-group-title">⭐ invitados</div>';
-                html += invitados.map(asistente => renderAsistente(asistente)).join('');
+                html += invitados.map(a => renderAsistente(a)).join('');
                 html += '</div>';
             }
-
-            // Confirmados
             if (confirmados.length > 0) {
                 html += '<div class="list-section-group"><div class="list-group-title">✓ confirmados</div>';
-                html += confirmados.map(asistente => renderAsistente(asistente)).join('');
+                html += confirmados.map(a => renderAsistente(a)).join('');
                 html += '</div>';
             }
-
-            // No confirmados
             if (noConfirmados.length > 0) {
                 html += '<div class="list-section-group"><div class="list-group-title">○ sin confirmar</div>';
-                html += noConfirmados.map(asistente => renderAsistente(asistente)).join('');
+                html += noConfirmados.map(a => renderAsistente(a)).join('');
                 html += '</div>';
             }
-
-            // Pagados
             if (pagadosOrdenados.length > 0) {
                 html += '<div class="list-section-group"><div class="list-group-title">✅ pagados</div>';
-                html += pagadosOrdenados.map(asistente => renderAsistente(asistente)).join('');
+                html += pagadosOrdenados.map(a => renderAsistente(a)).join('');
                 html += '</div>';
             }
 
@@ -694,40 +708,17 @@
             actualizarEstadisticas();
         }
 
-        function obtenerLabel(tipo, pagado) {
-            if (pagado) {
-                return tipo === 'invitado' ? 'asistió' : 'pagado';
-            }
-            if (tipo === 'invitado') return 'invitado';
-            if (tipo === 'confirmado') return 'confirmado';
-            return 'sin confirmar';
-        }
+        // Expose functions to window for inline HTML event handlers
+        window._switchTab = switchTab;
+        window._agregarAsistente = agregarAsistente;
+        window._eliminarAsistente = eliminarAsistente;
+        window._togglePago = togglePago;
 
-        function renderAsistente(asistente) {
-            const label = obtenerLabel(asistente.tipo, asistente.pagado);
-            const strikethrough = asistente.pagado ? 'text-decoration: line-through;' : '';
-            
-            return `
-                <div class="person-item ${asistente.pagado ? 'paid' : ''}">
-                    <input type="checkbox" ${asistente.pagado ? 'checked' : ''} 
-                           onchange="togglePago(${asistente.id})">
-                    <div class="person-info">
-                        <div class="person-name" style="${strikethrough}">${asistente.nombre}</div>
-                        <div class="person-amount" style="${strikethrough}">€${asistente.monto.toFixed(2)}</div>
-                    </div>
-                    <span class="person-status" style="${strikethrough}">${label}</span>
-                    <button class="btn-delete" onclick="eliminarAsistente(${asistente.id})">eliminar</button>
-                </div>
-            `;
-        }
-
-        // Evento de búsqueda
         document.getElementById('busquedaInput').addEventListener('input', function(e) {
             filtroActual = e.target.value.toLowerCase();
             actualizarLista();
         });
 
-        // Permitir agregar con Enter
         document.getElementById('nombreInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') agregarAsistente();
         });
@@ -736,8 +727,7 @@
             if (e.key === 'Enter') agregarAsistente();
         });
 
-        // Cargar lista al iniciar
-        actualizarLista();
+        initData();
     </script>
 </body>
 </html>
