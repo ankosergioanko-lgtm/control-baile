@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Pagos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: #f5f5f5;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: white;
+            border-bottom: 1px solid #e5e5e5;
+            padding: 30px 0;
+            margin-bottom: 40px;
+        }
+
+        .header-content {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 300;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: #999;
+        }
+
+        .container {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 30px;
+            border-bottom: none;
+            margin-bottom: 30px;
+            padding: 0 20px;
+        }
+
+        .nav-tab {
+            background: white;
+            border: 1px solid #e5e5e5;
+            cursor: pointer;
+            padding: 10px 24px;
+            font-size: 14px;
+            color: #333;
+            position: relative;
+            transition: all 0.3s;
+            text-transform: lowercase;
+            letter-spacing: 0.5px;
+            border-radius: 25px;
+        }
+
+        .nav-tab:hover {
+            background: #f5f5f5;
+        }
+
+        .nav-tab.active {
+            background: #333;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 0 20px 20px 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .tab-content.active {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(500px, 1fr));
+            gap: 20px;
+        }
+
+        #asistentes.active {
+            display: block;
+        }
+
+        .list-section-group {
+            margin-bottom: 30px;
+        }
+
+        .list-section-group .person-item {
+            width: 100%;
+        }
+
+        .input-section {
+            background: white;
+            padding: 25px;
+            border: 1px solid #e5e5e5;
+            margin-bottom: 25px;
+            border-radius: 20px;
+            grid-column: 1 / -1;
+            width: 100%;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            border: 1px solid #e5e5e5;
+            background: #fafafa;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            font-family: inherit;
+            border-radius: 12px;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #333;
+            background: white;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: 1px solid #e5e5e5;
+            background: white;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            letter-spacing: 0.5px;
+            text-transform: lowercase;
+            border-radius: 12px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .btn:hover {
+            border-color: #333;
+        }
+
+        .btn-primary {
+            background: #333;
+            color: white;
+            border-color: #333;
+            flex: 0 0 auto;
+            border-radius: 12px;
+        }
+
+        .btn-primary:hover {
+            background: #555;
+            border-color: #555;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #999;
+            margin-top: 8px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+            grid-column: 1 / -1;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 20px;
+            border: 1px solid #e5e5e5;
+            text-align: center;
+            border-radius: 20px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 300;
+            color: #333;
+        }
+
+        .list-section {
+            margin-bottom: 25px;
+        }
+
+        .list-section-group {
+            margin-bottom: 30px;
+        }
+
+        .list-group-title {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            padding: 0 5px;
+        }
+
+        .person-item {
+            background: white;
+            border: 1px solid #e5e5e5;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: all 0.3s;
+            border-radius: 15px;
+        }
+
+        .person-item:hover {
+            border-color: #ccc;
+        }
+
+        .person-item.paid {
+            background: #fafafa;
+            opacity: 0.7;
+        }
+
+        .person-item.paid .person-name {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .person-item.paid .person-amount {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .person-item.paid .person-status {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .person-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #333;
+        }
+
+        .person-info {
+            flex: 1;
+        }
+
+        .person-name {
+            font-size: 15px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .person-amount {
+            font-size: 13px;
+            color: #999;
+        }
+
+        .person-status {
+            font-size: 11px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .person-item.paid .person-status {
+            color: #666;
+        }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 4px 8px;
+            transition: color 0.3s;
+        }
+
+        .btn-delete:hover {
+            color: #333;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #999;
+            background: white;
+            border: 1px solid #e5e5e5;
+            border-radius: 20px;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        .money-section {
+            background: white;
+            padding: 40px 25px;
+            border: 1px solid #e5e5e5;
+            text-align: center;
+            border-radius: 20px;
+        }
+
+        .money-label {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+
+        .money-amount {
+            font-size: 48px;
+            font-weight: 300;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .money-description {
+            font-size: 13px;
+            color: #999;
+        }
+
+        #busquedaInput {
+            width: 100%;
+            flex: 1;
+        }
+
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .money-amount {
+                font-size: 40px;
+            }
+
+            .nav-tabs {
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>/control</h1>
+            <p>baile · pagos</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab('asistentes')">asistentes</button>
+            <button class="nav-tab" onclick="switchTab('dinero')">dinero</button>
+        </div>
+
+        <!-- TAB: ASISTENTES -->
+        <div id="asistentes" class="tab-content active">
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-label">Total Reservas</div>
+                    <div class="stat-value" id="totalReservas">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Pagados</div>
+                    <div class="stat-value" id="totalPagados">0</div>
+                </div>
+            </div>
+
+            <div class="input-section">
+                <div class="input-group">
+                    <input type="text" id="busquedaInput" placeholder="buscar..." autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <input type="text" id="nombreInput" placeholder="nombre" autocomplete="off">
+                    <input type="number" id="montoInput" placeholder="€ 15" min="0" step="0.01" value="15">
+                    <button class="btn btn-primary" onclick="agregarAsistente()">+</button>
+                </div>
+                <div class="hint">Ingresa nombre, monto y agregar. Luego marca como pagado.</div>
+            </div>
+
+            <div class="list-section">
+                <div id="listContainer"></div>
+            </div>
+        </div>
+
+        <!-- TAB: DINERO -->
+        <div id="dinero" class="tab-content">
+            <div class="money-section">
+                <div class="money-label">Total Recaudado</div>
+                <div class="money-amount" id="totalDinero">€0.00</div>
+                <div class="money-description">Dinero de asistentes que han pagado</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Datos precargados de la clase
+        const datosIniciales = [
+            // INVITADOS (⭐)
+            { nombre: 'Amanda', tipo: 'invitado', pagado: false },
+            { nombre: 'Ariana', tipo: 'invitado', pagado: false },
+            { nombre: 'Daniela incera', tipo: 'invitado', pagado: false },
+            { nombre: 'enric', tipo: 'invitado', pagado: false },
+            { nombre: 'Nati Jiménez', tipo: 'invitado', pagado: false },
+            { nombre: 'Sofia Lavarvera', tipo: 'invitado', pagado: false },
+            { nombre: 'Valentina', tipo: 'invitado', pagado: false },
+            { nombre: 'Victor Mula', tipo: 'invitado', pagado: false },
+            // CONFIRMADOS (✅)
+            { nombre: 'Abel Castelar', tipo: 'confirmado', pagado: false },
+            { nombre: 'Adrian Curte', tipo: 'confirmado', pagado: false },
+            { nombre: 'Adrian Fabra', tipo: 'confirmado', pagado: false },
+            { nombre: 'Alejandra Gracia González', tipo: 'confirmado', pagado: false },
+            { nombre: 'ale aporte', tipo: 'confirmado', pagado: false },
+            { nombre: 'Alex del Moral', tipo: 'confirmado', pagado: false },
+            { nombre: 'Alex Medina', tipo: 'confirmado', pagado: false },
+            { nombre: 'alex signoreti', tipo: 'confirmado', pagado: false },
+            { nombre: 'alba lazaro', tipo: 'confirmado', pagado: false },
+            { nombre: 'Alba Sánchez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Alba cp', tipo: 'confirmado', pagado: false },
+            { nombre: 'Aitana Serrano', tipo: 'confirmado', pagado: false },
+            { nombre: 'Ariadna García', tipo: 'confirmado', pagado: false },
+            { nombre: 'Ariadna Sagra', tipo: 'confirmado', pagado: false },
+            { nombre: 'Arlen', tipo: 'confirmado', pagado: false },
+            { nombre: 'Aronnn', tipo: 'confirmado', pagado: false },
+            { nombre: 'Asha monti', tipo: 'confirmado', pagado: false },
+            { nombre: 'Aysel martin', tipo: 'confirmado', pagado: false },
+            { nombre: 'Brenda Gonzalez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Carlota Bello', tipo: 'confirmado', pagado: false },
+            { nombre: 'Carolin Polo', tipo: 'confirmado', pagado: false },
+            { nombre: 'Chiara Chalen', tipo: 'confirmado', pagado: false },
+            { nombre: 'cris rodriguez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Cristina Rubio', tipo: 'confirmado', pagado: false },
+            { nombre: 'Delfu', tipo: 'confirmado', pagado: false },
+            { nombre: 'Elena Pochì', tipo: 'confirmado', pagado: false },
+            { nombre: 'Fiore Fresco', tipo: 'confirmado', pagado: false },
+            { nombre: 'Irene Gracia González', tipo: 'confirmado', pagado: false },
+            { nombre: 'Irene Urbano', tipo: 'confirmado', pagado: false },
+            { nombre: 'Iria Fernandez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Isaac Harris', tipo: 'confirmado', pagado: false },
+            { nombre: 'Izaneishion', tipo: 'confirmado', pagado: false },
+            { nombre: 'Jan Sabater', tipo: 'confirmado', pagado: false },
+            { nombre: 'Jinran Xu', tipo: 'confirmado', pagado: false },
+            { nombre: 'Jose Jimenez', tipo: 'confirmado', pagado: false },
+            { nombre: 'José jmnz', tipo: 'confirmado', pagado: false },
+            { nombre: 'Laura Ugena', tipo: 'confirmado', pagado: false },
+            { nombre: 'Lucia Quiles', tipo: 'confirmado', pagado: false },
+            { nombre: 'Madeleine Reiter', tipo: 'confirmado', pagado: false },
+            { nombre: 'Mario gadea', tipo: 'confirmado', pagado: false },
+            { nombre: 'Mario Sanz', tipo: 'confirmado', pagado: false },
+            { nombre: 'Marcelo Flores', tipo: 'confirmado', pagado: false },
+            { nombre: 'marta algambra', tipo: 'confirmado', pagado: false },
+            { nombre: 'Marta Alhambra', tipo: 'confirmado', pagado: false },
+            { nombre: 'Martina Guillem', tipo: 'confirmado', pagado: false },
+            { nombre: 'Mattia Billo', tipo: 'confirmado', pagado: false },
+            { nombre: 'Megan Heaslip', tipo: 'confirmado', pagado: false },
+            { nombre: 'miguel calvin', tipo: 'confirmado', pagado: false },
+            { nombre: 'Nacho de lorenzo', tipo: 'confirmado', pagado: false },
+            { nombre: 'Nastasija teodorovich', tipo: 'confirmado', pagado: false },
+            { nombre: 'noe pérez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Noelia Vicky cortes', tipo: 'confirmado', pagado: false },
+            { nombre: 'Oscar alcazar', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula Castro', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula Coronel', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula Gonzalez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula Marco', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula orozzco', tipo: 'confirmado', pagado: false },
+            { nombre: 'Paula Tomás', tipo: 'confirmado', pagado: false },
+            { nombre: 'Pauu.sc', tipo: 'confirmado', pagado: false },
+            { nombre: 'Rafa Guti', tipo: 'confirmado', pagado: false },
+            { nombre: 'Rocio Spinola', tipo: 'confirmado', pagado: false },
+            { nombre: 'Samantha', tipo: 'confirmado', pagado: false },
+            { nombre: 'Sara Vicky cortes', tipo: 'confirmado', pagado: false },
+            { nombre: 'Silvia G', tipo: 'confirmado', pagado: false },
+            { nombre: 'sofía navas', tipo: 'confirmado', pagado: false },
+            { nombre: 'Victor Guillen', tipo: 'confirmado', pagado: false },
+            { nombre: 'Xian Fernandez', tipo: 'confirmado', pagado: false },
+            { nombre: 'Xuan yuan', tipo: 'confirmado', pagado: false },
+            // NO CONFIRMADOS
+            { nombre: 'alvaro peris', tipo: 'noconfirmado', pagado: false },
+            { nombre: 'daniela viruete', tipo: 'noconfirmado', pagado: false },
+            { nombre: 'isaac harris', tipo: 'noconfirmado', pagado: false },
+            { nombre: 'mario parra', tipo: 'noconfirmado', pagado: false }
+        ];
+
+        // Función para normalizar nombres y detectar duplicados
+        function normalizarNombre(nombre) {
+            return nombre.toLowerCase().trim().replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i').replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n');
+        }
+
+        // Función para eliminar duplicados
+        function eliminarDuplicados(arr) {
+            const vistos = new Set();
+            return arr.filter(asistente => {
+                const normalized = normalizarNombre(asistente.nombre);
+                if (vistos.has(normalized)) {
+                    return false;
+                }
+                vistos.add(normalized);
+                return true;
+            });
+        }
+
+        // Cargar datos del localStorage o usar datos iniciales
+        let asistentes = JSON.parse(localStorage.getItem('asistentes')) || [];
+        let filtroActual = '';
+        
+        // Si no hay datos guardados, cargar los iniciales
+        if (asistentes.length === 0) {
+            let datosLimpios = eliminarDuplicados(datosIniciales);
+            asistentes = datosLimpios.map((d, index) => ({
+                id: Date.now() + index,
+                ...d,
+                monto: d.tipo === 'invitado' ? 0 : 15
+            }));
+            guardarDatos();
+        }
+
+        function switchTab(tab) {
+            // Ocultar todos los tabs
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+
+            // Mostrar tab seleccionado
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function agregarAsistente() {
+            const nombre = document.getElementById('nombreInput').value.trim();
+            const monto = parseFloat(document.getElementById('montoInput').value) || 15;
+
+            if (nombre === '') {
+                alert('Por favor ingresa un nombre');
+                return;
+            }
+
+            const asistente = {
+                id: Date.now(),
+                nombre: nombre,
+                monto: monto,
+                tipo: 'noconfirmado',
+                pagado: false
+            };
+
+            asistentes.push(asistente);
+            guardarDatos();
+            limpiarInputs();
+            actualizarLista();
+        }
+
+        function eliminarAsistente(id) {
+            asistentes = asistentes.filter(a => a.id !== id);
+            guardarDatos();
+            actualizarLista();
+        }
+
+        function togglePago(id) {
+            const asistente = asistentes.find(a => a.id === id);
+            if (asistente) {
+                asistente.pagado = !asistente.pagado;
+                // Si se marca como pagado y no tiene monto (invitado), mantener en 0
+                if (asistente.pagado && asistente.tipo !== 'invitado' && asistente.monto === 0) {
+                    asistente.monto = 15;
+                }
+                guardarDatos();
+                actualizarLista();
+            }
+        }
+
+        function limpiarInputs() {
+            document.getElementById('nombreInput').value = '';
+            document.getElementById('montoInput').value = '15';
+            document.getElementById('nombreInput').focus();
+        }
+
+        function guardarDatos() {
+            localStorage.setItem('asistentes', JSON.stringify(asistentes));
+        }
+
+        function actualizarEstadisticas() {
+            const totalReservas = asistentes.length;
+            const totalPagados = asistentes.filter(a => a.pagado).length;
+            const totalDinero = asistentes
+                .filter(a => a.pagado && a.tipo !== 'invitado')
+                .reduce((sum, a) => sum + a.monto, 0);
+
+            document.getElementById('totalReservas').textContent = totalReservas;
+            document.getElementById('totalPagados').textContent = totalPagados;
+            document.getElementById('totalDinero').textContent = '€' + totalDinero.toFixed(2);
+        }
+
+
+
+        function obtenerLabel(tipo, pagado) {
+            if (pagado) return 'pagado';
+            if (tipo === 'invitado') return 'invitado';
+            if (tipo === 'confirmado') return 'confirmado';
+            return 'sin confirmar';
+        }
+
+        function actualizarLista() {
+            const container = document.getElementById('listContainer');
+
+            // Aplicar filtro de búsqueda
+            let listafiltrada = asistentes;
+            if (filtroActual) {
+                listafiltrada = asistentes.filter(a => 
+                    a.nombre.toLowerCase().includes(filtroActual)
+                );
+            }
+
+            if (listafiltrada.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>Sin resultados</p></div>';
+                actualizarEstadisticas();
+                return;
+            }
+
+            // Separar pagados de no pagados
+            const noPagados = listafiltrada.filter(a => !a.pagado);
+            const pagados = listafiltrada.filter(a => a.pagado);
+
+            // Agrupar no pagados por tipo y ordenar alfabéticamente
+            const invitados = noPagados.filter(a => a.tipo === 'invitado').sort((a, b) => a.nombre.localeCompare(b.nombre));
+            const confirmados = noPagados.filter(a => a.tipo === 'confirmado').sort((a, b) => a.nombre.localeCompare(b.nombre));
+            const noConfirmados = noPagados.filter(a => a.tipo === 'noconfirmado').sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+            // Ordenar pagados alfabéticamente
+            const pagadosOrdenados = pagados.sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+            let html = '';
+
+            // Invitados
+            if (invitados.length > 0) {
+                html += '<div class="list-section-group"><div class="list-group-title">⭐ invitados</div>';
+                html += invitados.map(asistente => renderAsistente(asistente)).join('');
+                html += '</div>';
+            }
+
+            // Confirmados
+            if (confirmados.length > 0) {
+                html += '<div class="list-section-group"><div class="list-group-title">✓ confirmados</div>';
+                html += confirmados.map(asistente => renderAsistente(asistente)).join('');
+                html += '</div>';
+            }
+
+            // No confirmados
+            if (noConfirmados.length > 0) {
+                html += '<div class="list-section-group"><div class="list-group-title">○ sin confirmar</div>';
+                html += noConfirmados.map(asistente => renderAsistente(asistente)).join('');
+                html += '</div>';
+            }
+
+            // Pagados
+            if (pagadosOrdenados.length > 0) {
+                html += '<div class="list-section-group"><div class="list-group-title">✅ pagados</div>';
+                html += pagadosOrdenados.map(asistente => renderAsistente(asistente)).join('');
+                html += '</div>';
+            }
+
+            container.innerHTML = html;
+            actualizarEstadisticas();
+        }
+
+        function obtenerLabel(tipo, pagado) {
+            if (pagado) {
+                return tipo === 'invitado' ? 'asistió' : 'pagado';
+            }
+            if (tipo === 'invitado') return 'invitado';
+            if (tipo === 'confirmado') return 'confirmado';
+            return 'sin confirmar';
+        }
+
+        function renderAsistente(asistente) {
+            const label = obtenerLabel(asistente.tipo, asistente.pagado);
+            const strikethrough = asistente.pagado ? 'text-decoration: line-through;' : '';
+            
+            return `
+                <div class="person-item ${asistente.pagado ? 'paid' : ''}">
+                    <input type="checkbox" ${asistente.pagado ? 'checked' : ''} 
+                           onchange="togglePago(${asistente.id})">
+                    <div class="person-info">
+                        <div class="person-name" style="${strikethrough}">${asistente.nombre}</div>
+                        <div class="person-amount" style="${strikethrough}">€${asistente.monto.toFixed(2)}</div>
+                    </div>
+                    <span class="person-status" style="${strikethrough}">${label}</span>
+                    <button class="btn-delete" onclick="eliminarAsistente(${asistente.id})">eliminar</button>
+                </div>
+            `;
+        }
+
+        // Evento de búsqueda
+        document.getElementById('busquedaInput').addEventListener('input', function(e) {
+            filtroActual = e.target.value.toLowerCase();
+            actualizarLista();
+        });
+
+        // Permitir agregar con Enter
+        document.getElementById('nombreInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') agregarAsistente();
+        });
+
+        document.getElementById('montoInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') agregarAsistente();
+        });
+
+        // Cargar lista al iniciar
+        actualizarLista();
+    </script>
+</body>
+</html>
