@@ -347,9 +347,83 @@
             margin-bottom: 8px;
         }
 
+        .money-amount.ganancia-positiva {
+            color: #2d7a2d;
+        }
+
+        .money-amount.ganancia-negativa {
+            color: #c0392b;
+        }
+
         .money-description {
             font-size: 13px;
             color: #999;
+        }
+
+        .gastos-section {
+            background: white;
+            padding: 30px 25px;
+            border: 1px solid #e5e5e5;
+            border-radius: 20px;
+            grid-column: 1 / -1;
+        }
+
+        .gastos-title {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .gasto-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 14px;
+        }
+
+        .gasto-label {
+            font-size: 14px;
+            color: #333;
+            flex: 1;
+        }
+
+        .gasto-input {
+            width: 140px;
+            padding: 10px 14px;
+            border: 1px solid #e5e5e5;
+            background: #fafafa;
+            font-size: 14px;
+            font-family: inherit;
+            border-radius: 12px;
+            text-align: right;
+            transition: border-color 0.3s;
+            flex-shrink: 0;
+        }
+
+        .gasto-input:focus {
+            outline: none;
+            border-color: #333;
+            background: white;
+        }
+
+        .gastos-total {
+            border-top: 1px solid #e5e5e5;
+            margin-top: 16px;
+            padding-top: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #999;
+        }
+
+        .gastos-total-valor {
+            font-size: 16px;
+            color: #333;
+            font-weight: 500;
         }
 
         #busquedaInput {
@@ -430,12 +504,36 @@
                 <div class="money-amount" id="totalDinero">€0.00</div>
                 <div class="money-description">Dinero de asistentes que han pagado</div>
             </div>
+
+            <div class="money-section">
+                <div class="money-label">Ganancias</div>
+                <div class="money-amount" id="totalGanancias">€0.00</div>
+                <div class="money-description">Recaudado menos gastos</div>
+            </div>
+
+            <div class="gastos-section">
+                <div class="gastos-title">Gastos</div>
+                <div class="gasto-row">
+                    <span class="gasto-label">Sala</span>
+                    <input type="number" class="gasto-input" id="gastoSala" placeholder="€0" min="0" step="0.01"
+                           oninput="window._actualizarGasto('sala', this.value)">
+                </div>
+                <div class="gasto-row">
+                    <span class="gasto-label">Videógrafo</span>
+                    <input type="number" class="gasto-input" id="gastoVideografo" placeholder="€0 (opcional)" min="0" step="0.01"
+                           oninput="window._actualizarGasto('videografo', this.value)">
+                </div>
+                <div class="gastos-total">
+                    <span>Total gastos</span>
+                    <span class="gastos-total-valor" id="totalGastos">€0.00</span>
+                </div>
+            </div>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, writeBatch, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, writeBatch, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 
         const firebaseConfig = {
@@ -542,6 +640,8 @@
 
         let asistentes = [];
         let filtroActual = '';
+        let gastos = { sala: 0, videografo: 0 };
+        let gastosDebounce = null;
 
         function normalizarNombre(nombre) {
             return nombre.toLowerCase().trim()
@@ -586,6 +686,15 @@
                 asistentes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
                 actualizarLista();
             });
+
+            onSnapshot(doc(db, 'meta', 'gastos'), snap => {
+                if (snap.exists()) {
+                    gastos = { sala: snap.data().sala || 0, videografo: snap.data().videografo || 0 };
+                    document.getElementById('gastoSala').value = gastos.sala || '';
+                    document.getElementById('gastoVideografo').value = gastos.videografo || '';
+                    actualizarEstadisticas();
+                }
+            });
         }
 
         function switchTab(tab, el) {
@@ -629,9 +738,26 @@
             const totalDinero = asistentes
                 .filter(a => a.pagado && a.tipo !== 'invitado')
                 .reduce((sum, a) => sum + (a.monto || 0), 0);
+            const totalGastos = (gastos.sala || 0) + (gastos.videografo || 0);
+            const ganancias = totalDinero - totalGastos;
+
             document.getElementById('totalReservas').textContent = totalReservas;
             document.getElementById('totalPagados').textContent = totalPagados;
             document.getElementById('totalDinero').textContent = '€' + totalDinero.toFixed(2);
+            document.getElementById('totalGastos').textContent = '€' + totalGastos.toFixed(2);
+
+            const ganEl = document.getElementById('totalGanancias');
+            ganEl.textContent = '€' + ganancias.toFixed(2);
+            ganEl.className = 'money-amount' + (ganancias > 0 ? ' ganancia-positiva' : ganancias < 0 ? ' ganancia-negativa' : '');
+        }
+
+        function actualizarGasto(tipo, valor) {
+            gastos[tipo] = parseFloat(valor) || 0;
+            actualizarEstadisticas();
+            clearTimeout(gastosDebounce);
+            gastosDebounce = setTimeout(() => {
+                setDoc(doc(db, 'meta', 'gastos'), gastos);
+            }, 600);
         }
 
         function obtenerLabel(tipo, pagado) {
@@ -713,6 +839,7 @@
         window._agregarAsistente = agregarAsistente;
         window._eliminarAsistente = eliminarAsistente;
         window._togglePago = togglePago;
+        window._actualizarGasto = actualizarGasto;
 
         document.getElementById('busquedaInput').addEventListener('input', function(e) {
             filtroActual = e.target.value.toLowerCase();
